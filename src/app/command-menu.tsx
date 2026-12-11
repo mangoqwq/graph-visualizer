@@ -14,6 +14,7 @@ import {
   arrangeAsDag,
   arrangeAsDagDagre,
 } from "./algorithm";
+import { generateGraph, shiftNodeIndicesInText } from "./text-editor";
 import {
   ColorChangeHandler,
   SketchPicker,
@@ -235,6 +236,71 @@ function InsertSubgraphPanel() {
   );
 }
 
+function ShiftIndicesPanel() {
+  const { setGraphBundle, inputBoxText, setInputBoxText } =
+    useContext(TotalContext);
+  const [stepInput, setStepInput] = useState<string>("1");
+
+  const trimmedStep = stepInput.trim();
+  const parsedStep =
+    trimmedStep === "" ? 1 : Number.parseInt(trimmedStep, 10);
+  const isValidStep =
+    trimmedStep === "" ||
+    (/^-?\d+$/.test(trimmedStep) && !Number.isNaN(parsedStep));
+  const step = isValidStep ? Math.abs(parsedStep) : 1;
+
+  const shiftIndices = (delta: number) => {
+    if (!isValidStep || delta === 0) return;
+    const newText = shiftNodeIndicesInText(inputBoxText, delta);
+    if (newText === inputBoxText) return;
+
+    setInputBoxText(newText);
+    setGraphBundle((prev) => {
+      const newVertexStates = new Map<number, VertexState>();
+      prev.vertexStates.forEach((state, id) => {
+        newVertexStates.set(id + delta, state);
+      });
+      return {
+        ...prev,
+        graph: generateGraph(newText, prev.graph.directed),
+        vertexStates: newVertexStates,
+      };
+    });
+  };
+
+  return (
+    <div className="flex flex-col space-y-2">
+      <div className="text-center">Shift node indices</div>
+      <input
+        type="number"
+        min={1}
+        value={stepInput}
+        onChange={(e) => setStepInput(e.target.value)}
+        placeholder="Amount (default 1)"
+        className="px-1 focus:outline-none focus:border-transparent"
+      />
+      <div className="flex flex-row w-full">
+        <button
+          type="button"
+          onClick={() => shiftIndices(-step)}
+          disabled={!isValidStep || step === 0}
+          className="panel-button grow basis-0 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          -{step}
+        </button>
+        <button
+          type="button"
+          onClick={() => shiftIndices(step)}
+          disabled={!isValidStep || step === 0}
+          className="panel-button grow basis-0 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          +{step}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ModifyCommandPanel() {
   const { graphBundle, setGraphBundle } = useContext(TotalContext);
   const { graph, vertexStates, edgeStates } = graphBundle;
@@ -245,6 +311,8 @@ function ModifyCommandPanel() {
   return (
     <CommandPanel>
       <InsertSubgraphPanel />
+      <HorizontalLine />
+      <ShiftIndicesPanel />
       <HorizontalLine />
       <div className="flex flex-row w-full">
         <button

@@ -73,6 +73,26 @@ export const generateGraph = (newText: string, directed: boolean) => {
 	return ret
 };
 
+export function shiftNodeIndicesInText(text: string, delta: number): string {
+	if (delta === 0) return text;
+	return text
+		.split("\n")
+		.map((line) => {
+			const vertexMatch = line.match(/^(\s*)(-?\d+)(\s*(?::.*)?\s*)$/);
+			if (vertexMatch !== null) {
+				const [, leading, id, rest] = vertexMatch;
+				return `${leading}${parseInt(id, 10) + delta}${rest}`;
+			}
+			const edgeMatch = line.match(/^(\s*)(-?\d+)(\s+)(-?\d+)(\s*.*\r?)$/);
+			if (edgeMatch !== null) {
+				const [, leading, from, sep, to, rest] = edgeMatch;
+				return `${leading}${parseInt(from, 10) + delta}${sep}${parseInt(to, 10) + delta}${rest}`;
+			}
+			return line;
+		})
+		.join("\n");
+}
+
 export default function TextEditor() {
 	const { graphBundle, setGraphBundle, inputBoxText, setInputBoxText } = useContext(TotalContext);
 	const { graph, vertexStates, edgeStates } = graphBundle;
@@ -80,8 +100,11 @@ export default function TextEditor() {
 	const setGraph = (g: Graph) => { setGraphBundle({ graph: g, vertexStates: vertexStates, edgeStates: edgeStates }) };
 
 	useEffect(() => {
-		setGraph(generateGraph(inputBoxText, graph.directed));
-	}, [inputBoxText]);
+		setGraphBundle((prev) => ({
+			...prev,
+			graph: generateGraph(inputBoxText, prev.graph.directed),
+		}));
+	}, [inputBoxText, setGraphBundle]);
 
 	const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
 		if (inputBoxText !== e.target.value) {
